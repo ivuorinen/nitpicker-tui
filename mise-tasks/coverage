@@ -78,27 +78,47 @@ done < "$tmp/packages"
 
 # The report: one row per package in `go list` order, a total row, then every
 # gap. Percentages round down, so a measure short of complete never reads
-# 100.0%; the gate compares the counts.
+# 100.0%; the gate compares the counts. The table rows are collected before
+# any is printed, so every column is padded to its widest cell: the packages
+# aligned left and the measures right, as the delimiter row says.
 awk -F'\t' -v module="$module" -v below="$tmp/below" '
   function cell(c, t) {
     return t ? sprintf("%d/%d (%.1f%%)", c, t, int(1000 * c / t) / 10) : "0/0 (-)"
+  }
+  function row(a, b, c, d) {
+    cells[++rows, 1] = a; cells[rows, 2] = b; cells[rows, 3] = c; cells[rows, 4] = d
+  }
+  function tablerow(r,   c, s) {
+    s = "|"
+    for (c = 1; c <= 4; c++) s = s " " sprintf((c == 1 ? "%-" : "%") w[c] "s", cells[r, c]) " |"
+    return s
   }
   FILENAME == ARGV[1] { order[++n] = $1; next }
   $1 == "S" { sr[$2] = $3; st[$2] = $4; lr[$2] = $5; lt[$2] = $6; next }
   $1 == "B" { br[$2] = $3; bt[$2] = $4; next }
   $1 == "U" { gaps[++g] = $2 }
   END {
-    print "## Coverage"
-    print ""
-    print "| Package | Statements | Lines | Branches |"
-    print "| --- | ---: | ---: | ---: |"
+    row("Package", "Statements", "Lines", "Branches")
     for (i = 1; i <= n; i++) {
       p = order[i]
       show = p == module ? "." : "./" substr(p, length(module) + 2)
-      print "| " show " | " cell(sr[p], st[p]) " | " cell(lr[p], lt[p]) " | " cell(br[p], bt[p]) " |"
+      row(show, cell(sr[p], st[p]), cell(lr[p], lt[p]), cell(br[p], bt[p]))
       SR += sr[p]; ST += st[p]; LR += lr[p]; LT += lt[p]; BR += br[p]; BT += bt[p]
     }
-    print "| Total | " cell(SR, ST) " | " cell(LR, LT) " | " cell(BR, BT) " |"
+    row("Total", cell(SR, ST), cell(LR, LT), cell(BR, BT))
+    for (r = 1; r <= rows; r++)
+      for (c = 1; c <= 4; c++)
+        if (length(cells[r, c]) > w[c]) w[c] = length(cells[r, c])
+    rule = "|"
+    for (c = 1; c <= 4; c++) {
+      d = sprintf("%" w[c] "s", ""); gsub(/ /, "-", d)
+      rule = rule " " (c == 1 ? d : substr(d, 2) ":") " |"
+    }
+    print "## Coverage"
+    print ""
+    print tablerow(1)
+    print rule
+    for (r = 2; r <= rows; r++) print tablerow(r)
     if (g) {
       print ""
       print "### Uncovered"
