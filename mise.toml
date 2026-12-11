@@ -20,7 +20,7 @@ goreleaser = "2.20.5"
 # stats (coverage).
 jq = "1.8.2"
 # Runs the .pre-commit-config.yaml hooks.
-prek = "0.6.0"
+prek = "0.6.1"
 # Computes the next version tag from the commit messages (release).
 svu = "3.4.4"
 
